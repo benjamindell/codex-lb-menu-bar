@@ -280,6 +280,23 @@ private struct AuthSession: Decodable {
 struct DashboardOverview: Decodable {
     let lastSyncAt: Date?
     let accounts: [AccountSummary]
+
+    var weeklyRemainingPercent: Double? {
+        var weightedRemaining = 0.0
+        var totalWeight = 0.0
+        for account in accounts {
+            // Hitting a limit must not shrink the pool or erase a depleted plan.
+            switch account.status {
+            case "active", "rate_limited", "quota_exceeded": break
+            default: continue
+            }
+            guard let percent = account.weeklyRemainingPercent else { continue }
+            let weight = weeklyCapacityWeight(for: account.planType)
+            weightedRemaining += min(100, max(0, percent)) * weight
+            totalWeight += weight
+        }
+        return totalWeight > 0 ? weightedRemaining / totalWeight : nil
+    }
 }
 
 struct AccountSummary: Decodable, Identifiable {
@@ -307,6 +324,18 @@ struct AccountSummary: Decodable, Identifiable {
 
     var id: String { accountId }
     var title: String { (alias?.isEmpty == false ? alias : displayName) ?? displayName }
+
+    private static let weekMinutes = 7 * 24 * 60
+    var primaryIsWeekly: Bool { windowMinutesPrimary == Self.weekMinutes }
+
+    var weeklyRemainingPercent: Double? {
+        // Codex LB normally maps weekly usage to secondary, even on weekly-only plans.
+        if windowMinutesSecondary == nil || windowMinutesSecondary == Self.weekMinutes,
+           let remaining = usage?.secondaryRemainingPercent {
+            return remaining
+        }
+        return primaryIsWeekly ? usage?.primaryRemainingPercent : nil
+    }
 }
 
 struct AccountUsage: Decodable {
@@ -480,8 +509,6 @@ final class StatusViewModel: ObservableObject {
 
     var activeCount: Int { overview?.accounts.filter { $0.status == "active" }.count ?? 0 }
     var totalCount: Int { overview?.accounts.count ?? 0 }
-    var primaryAverage: Double? { average(overview?.accounts.filter { $0.status == "active" }.map { $0.usage?.primaryRemainingPercent } ?? []) }
-    var secondaryAverage: Double? { average(overview?.accounts.filter { $0.status == "active" }.map { $0.usage?.secondaryRemainingPercent } ?? []) }
 
     // Header and footer stay visible while the cards scroll on smaller screens.
     var cardViewportHeight: CGFloat {
@@ -622,7 +649,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             button.imagePosition = .imageLeading
             button.title = "LB"
             button.font = .systemFont(ofSize: 13, weight: .medium)
-            button.toolTip = "Codex LB Menu Bar"
+            button.toolTip = "Codex LB · Estimated weekly capacity remaining, weighted by plan"
         }
 
         statusItem.button?.target = self
@@ -757,7 +784,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusButton() {
         guard let button = statusItem.button else { return }
-        button.title = menuBarTitle(primary: viewModel.primaryAverage, secondary: viewModel.secondaryAverage)
+        button.title = menuBarTitle(weeklyRemaining: viewModel.overview?.weeklyRemainingPercent)
     }
 
     private func updateLaunchAtLoginItem() {

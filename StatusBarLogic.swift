@@ -87,14 +87,18 @@ func warmupLabel(enabled: Bool, attemptCount: Int?) -> String {
     return "Warm-up on (\(attemptCount) \(attemptCount == 1 ? "attempt" : "attempts"))"
 }
 
-func average(_ values: [Double?]) -> Double? {
-    let values = values.compactMap { $0 }
-    guard !values.isEmpty else { return nil }
-    return values.reduce(0, +) / Double(values.count)
+// Estimate relative weekly allowances using US list prices in units of one Plus plan.
+// Codex LB's credit estimates currently give Pro and Pro Max the same capacity.
+func weeklyCapacityWeight(for planType: String) -> Double {
+    switch planType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+    case "prolite": return 5
+    case "pro": return 10
+    case "promax": return 25
+    default: return 1
+    }
 }
 
-func menuBarTitle(primary: Double?, secondary: Double?) -> String {
-    if let primary { return "\(Int(primary.rounded()))%" }
-    if let secondary { return "\(Int(secondary.rounded()))%" }
-    return "LB"
+func menuBarTitle(weeklyRemaining: Double?) -> String {
+    guard let weeklyRemaining else { return "LB" }
+    return roundedPercent(weeklyRemaining)
 }

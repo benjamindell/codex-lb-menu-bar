@@ -4,7 +4,7 @@ A native macOS menu bar companion for [codex-lb](https://github.com/Soju06/codex
 
 ## What it shows
 
-- The average 5-hour percentage in the menu bar itself (weekly average is shown in the menu).
+- The menu bar and panel header show estimated weekly capacity remaining across accounts. Five-hour and monthly limits appear only on individual cards.
 - Every connected Codex LB account, including status and email/account identity.
 - 5-hour, weekly, and monthly progress bars with colour-coded remaining capacity.
 - Compact quota rows with reset countdowns such as `Resets in 2d 4h` above each progress bar.
@@ -28,6 +28,14 @@ Dashboard passwords are stored per server in the user's macOS login Keychain,
 never in preferences or ordinary files. When the server-side session expires,
 the app uses the saved password to establish a new session automatically. The
 saved password can be removed from **Config Server…** at any time.
+
+## How the weekly estimate works
+
+Each account's weekly percentage is weighted by its plan. [OpenAI compares weekly allowances](https://help.openai.com/en/articles/9793128-about-chatgpt-pro-plans) without specifying exact ratios, so the app uses relative US list prices as an approximation. Plus counts as 1, Pro Lite as 5, Pro as 10 and Pro Max as 25. Other plans count as 1.
+
+For example, Pro Lite at 48%, Pro Max at 90% and Plus at 0% give `(48 × 5 + 90 × 25 + 0 × 1) ÷ 31`, or **80%** after rounding.
+
+Active, rate-limited and quota-exceeded accounts count when they report weekly usage. A zero balance still counts. Paused accounts and missing readings are skipped. Without any weekly readings, the menu bar shows `LB`.
 
 ## Build and run
 

@@ -131,7 +131,8 @@ private struct AccountCard: View {
                 AccountActionsMenu(account: account, store: resetStore, model: model)
             }
             if hasPrimary {
-                QuotaRow(title: "5-hour", value: account.usage?.primaryRemainingPercent, resetAt: account.resetAtPrimary,
+                QuotaRow(title: account.primaryIsWeekly ? "Weekly" : "5-hour",
+                         value: account.usage?.primaryRemainingPercent, resetAt: account.resetAtPrimary,
                          nextCreditExpiresAt: nextCreditExpiresAt,
                          showWindowTitle: hasMultipleWindows, openAccount: openAccount)
             }
@@ -247,10 +248,10 @@ struct MenuContentView: View {
             Spacer()
             if model.isRefreshing { ProgressView().controlSize(.small).frame(width: 14, height: 14) }
             HStack(spacing: 5) {
-                let remaining = model.primaryAverage ?? model.secondaryAverage
+                let remaining = model.overview?.weeklyRemainingPercent
                 Circle().fill(quotaTint(for: remaining)).frame(width: 5, height: 5)
-                Text(remaining.map { "\(roundedPercent($0)) remaining" }
-                     ?? (model.errorMessage != nil ? "Offline" : model.isRefreshing ? "Connecting" : "No usage"))
+                Text(remaining.map { "Weekly · \(roundedPercent($0)) left" }
+                     ?? (model.errorMessage != nil ? "Offline" : model.isRefreshing ? "Connecting" : "No weekly data"))
                     .font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(.secondary)
             }
         }
@@ -259,8 +260,8 @@ struct MenuContentView: View {
     }
 
     private var headerHelp: String {
-        let window = model.primaryAverage != nil ? "5-hour" : "Weekly"
-        var details = ["\(window) average remaining capacity", "\(model.activeCount) of \(model.totalCount) accounts active"]
+        var details = ["Estimated weekly capacity remaining, weighted by plan price",
+                       "\(model.activeCount) of \(model.totalCount) accounts active"]
         if let date = model.lastRefreshedAt { details.append("Updated \(relativeUpdated(date))") }
         if let version = model.serverVersion { details.append("Server \(version)") }
         return details.joined(separator: "\n")

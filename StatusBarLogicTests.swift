@@ -32,7 +32,14 @@ enum StatusBarLogicTests {
         assert(quotaTone(for: 70) == .healthy)
         assert(quotaTone(for: 30) == .watch)
         assert(quotaTone(for: 29.9) == .critical)
-        assert(menuBarTitle(primary: 82.4, secondary: 55) == "82%")
+        assert(weeklyCapacityWeight(for: "plus") == 1)
+        assert(weeklyCapacityWeight(for: "prolite") == 5)
+        assert(weeklyCapacityWeight(for: "pro") == 10)
+        assert(weeklyCapacityWeight(for: " ProMax ") == 25)
+        assert(weeklyCapacityWeight(for: "unknown") == 1)
+        assert(menuBarTitle(weeklyRemaining: 82.4) == "82%")
+        assert(menuBarTitle(weeklyRemaining: 0) == "0%")
+        assert(menuBarTitle(weeklyRemaining: nil) == "LB")
         assert(authenticationRecoveryAction(
             authenticated: true,
             passwordRequired: true,

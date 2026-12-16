@@ -17,7 +17,56 @@ private final class MockAccountProtocol: URLProtocol {
 }
 
 @main enum AccountActionsTests {
+    private static func testWeeklyCapacity() throws {
+        func remaining(_ accounts: [String]) throws -> Double? {
+            let rows = accounts.enumerated().map { index, fields in
+                """
+                {"accountId":"\(index)","email":"test@example.invalid","displayName":"Test",
+                "routingPolicy":"normal",\(fields)}
+                """
+            }
+            let data = Data("{\"accounts\":[\(rows.joined(separator: ","))]}".utf8)
+            return try JSONDecoder().decode(DashboardOverview.self, from: data).weeklyRemainingPercent
+        }
+
+        let lite = """
+        "planType":"prolite","status":"active","windowMinutesSecondary":10080,"usage":{"secondaryRemainingPercent":48}
+        """
+        let maxPlan = """
+        "planType":"promax","status":"active","usage":{"secondaryRemainingPercent":90}
+        """
+        let plus = """
+        "planType":"plus","status":"active","windowMinutesPrimary":300,"windowMinutesSecondary":10080,
+        "usage":{"primaryRemainingPercent":100,"secondaryRemainingPercent":0}
+        """
+        let blended = try remaining([lite, maxPlan, plus])
+        assert(blended == (48.0 * 5 + 90.0 * 25) / 31)
+        assert(menuBarTitle(weeklyRemaining: blended) == "80%")
+        let exhausted = try remaining([plus])
+        assert(exhausted == 0)
+
+        let missing = try remaining([
+            #""planType":"plus","status":"active","usage":{"primaryRemainingPercent":100,"monthlyRemainingPercent":90}"#,
+            #""planType":"pro","status":"active","windowMinutesSecondary":300,"usage":{"secondaryRemainingPercent":80}"#,
+            #""planType":"promax","status":"paused","usage":{"secondaryRemainingPercent":75}"#
+        ])
+        assert(missing == nil)
+
+        let limited = try remaining([
+            #""planType":"plus","status":"rate_limited","usage":{"primaryRemainingPercent":0,"secondaryRemainingPercent":60}"#,
+            #""planType":"prolite","status":"quota_exceeded","usage":{"secondaryRemainingPercent":0}"#,
+            #""planType":"pro","status":"active","usage":{"primaryRemainingPercent":100}"#
+        ])
+        assert(limited == 10)
+
+        let weeklyPrimary = try remaining([
+            #""planType":"pro","status":"active","windowMinutesPrimary":10080,"usage":{"primaryRemainingPercent":53}"#
+        ])
+        assert(weeklyPrimary == 53)
+    }
+
     @MainActor static func main() async throws {
+        try testWeeklyCapacity()
         let suite = "AccountActionsTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
